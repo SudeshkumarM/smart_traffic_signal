@@ -1,0 +1,110 @@
+<!-- templates/control.html -->
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Traffic Signal Control</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script>
+    async function update() {
+      try {
+        const r = await fetch('/data');
+        const d = await r.json();
+        document.getElementById('timer').innerText = d.timer + ' sec';
+        document.getElementById('mode').innerText = d.mode.toUpperCase();
+
+        const activeIdx = d.active_index || 0;
+        const activeSide = d.priority.length ? d.priority[activeIdx][0] : '--';
+        document.getElementById('active').innerText = activeSide;
+
+        ['North','South','East','West'].forEach(s => {
+          const sig = document.getElementById(s + '_sig');
+          const stateEl = document.getElementById(s + '_state');
+          const countEl = document.getElementById(s + '_count');
+          const emEl = document.getElementById(s + '_em');
+          const isActive = (d.priority.length && d.priority[activeIdx] && d.priority[activeIdx][0] === s);
+          if (isActive) {
+            sig.className = 'signal green';
+            stateEl.innerText = 'GREEN';
+          } else {
+            sig.className = 'signal red';
+            stateEl.innerText = 'RED';
+          }
+          countEl.innerText = (d.counts[s] || 0) + ' vehicles';
+          emEl.innerText = d.emergency[s] ? ('🚨 ' + d.emergency[s]) : '';
+        });
+
+        // table
+        let html = '';
+        d.priority.forEach((p, i) => {
+          html += `<tr ${i === activeIdx ? 'class="active-row"' : ''}>
+                    <td>${i+1}</td>
+                    <td>${p[0]}</td>
+                    <td>${p[1]}</td>
+                    <td>${p[2]}</td>
+                    <td>${p[3]} sec</td>
+                  </tr>`;
+        });
+        document.getElementById('table').innerHTML = html;
+      } catch (e) {
+        console.error('update failed', e);
+      } finally {
+        setTimeout(update, 800);
+      }
+    }
+    window.onload = update;
+  </script>
+</head>
+<body>
+  <h1>🚦 Traffic Signal Optimization System</h1>
+  <h2>Mode: <span id="mode">--</span></h2>
+  <h3>Active: <span id="active">--</span></h3>
+  <h4>Time Left: <span id="timer">--</span></h4>
+
+  <div class="signals">
+    <div class="unit">
+      <h3>North</h3>
+      <div id="North_sig" class="signal red"></div>
+      <p id="North_state">RED</p>
+      <p id="North_count">-- vehicles</p>
+      <p id="North_em" class="em"></p>
+    </div>
+
+    <div class="unit">
+      <h3>South</h3>
+      <div id="South_sig" class="signal red"></div>
+      <p id="South_state">RED</p>
+      <p id="South_count">-- vehicles</p>
+      <p id="South_em" class="em"></p>
+    </div>
+
+    <div class="unit">
+      <h3>East</h3>
+      <div id="East_sig" class="signal red"></div>
+      <p id="East_state">RED</p>
+      <p id="East_count">-- vehicles</p>
+      <p id="East_em" class="em"></p>
+    </div>
+
+    <div class="unit">
+      <h3>West</h3>
+      <div id="West_sig" class="signal red"></div>
+      <p id="West_state">RED</p>
+      <p id="West_count">-- vehicles</p>
+      <p id="West_em" class="em"></p>
+    </div>
+  </div>
+
+  <h2>Priority Table</h2>
+  <table>
+    <thead>
+      <tr><th>#</th><th>Direction</th><th>Vehicles</th><th>Reason</th><th>Green Time</th></tr>
+    </thead>
+    <tbody id="table"></tbody>
+  </table>
+
+  <div style="margin-top:16px;">
+    <a href="/"><button>Back to Mode / Manual Page</button></a>
+  </div>
+</body>
+</html>

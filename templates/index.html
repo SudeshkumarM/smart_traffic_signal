@@ -1,0 +1,142 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Traffic Signal Optimization System</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script>
+    // simple client poll to refresh live data
+    async function refresh() {
+      try {
+        const r = await fetch('/data');
+        const d = await r.json();
+
+        document.getElementById('mode').innerText = d.mode.toUpperCase();
+        document.getElementById('timer').innerText = d.timer + ' sec';
+        const idx = d.active_index || 0;
+        const active = (d.priority.length ? d.priority[idx][0] : '--');
+        document.getElementById('active').innerText = active;
+
+        // update blocks
+        ['North','South','East','West'].forEach(s => {
+          const count = d.counts[s] || 0;
+          document.getElementById(s + '_count').innerText = count + ' vehicles';
+          document.getElementById(s + '_em').innerText = d.emergency[s] ? ('🚨 ' + d.emergency[s]) : '';
+
+          const el = document.getElementById(s + '_sig');
+          if (d.priority.length && d.priority[idx][0] === s) {
+            el.className = 'signal green';
+            document.getElementById(s + '_state').innerText = 'GREEN';
+          } else {
+            el.className = 'signal red';
+            document.getElementById(s + '_state').innerText = 'RED';
+          }
+        });
+
+        // table
+        let html = '';
+        d.priority.forEach((p, i) => {
+          html += `<tr ${i === idx ? 'class="active-row"' : ''}>
+                    <td>${i+1}</td>
+                    <td>${p[0]}</td>
+                    <td>${p[1]}</td>
+                    <td>${p[2]}</td>
+                    <td>${p[3]} sec</td>
+                   </tr>`;
+        });
+        document.getElementById('table').innerHTML = html;
+
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setTimeout(refresh, 800);
+      }
+    }
+    window.onload = refresh;
+  </script>
+</head>
+<body>
+  <h1>🚦 Traffic Signal Optimization System</h1>
+
+  <div class="menu">
+    <form action="/set_mode" method="post">
+      <label><input type="radio" name="mode" value="automatic" checked> Automatic</label>
+      <label><input type="radio" name="mode" value="manual"> Manual</label>
+      <button type="submit">Set Mode</button>
+    </form>
+  </div>
+
+  <div class="status-line">
+    <div>Mode: <b id="mode">{{ mode|upper }}</b></div>
+    <div>Active: <b id="active">--</b></div>
+    <div>Timer: <b id="timer">--</b></div>
+  </div>
+
+  <div class="signals">
+    <div class="unit">
+      <h3>North</h3>
+      <div id="North_sig" class="signal red"></div>
+      <p id="North_state">RED</p>
+      <p id="North_count">{{ counts["North"] }} vehicles</p>
+      <p id="North_em" class="em">{{ emergency["North"] if emergency["North"] else "" }}</p>
+    </div>
+
+    <div class="unit">
+      <h3>South</h3>
+      <div id="South_sig" class="signal red"></div>
+      <p id="South_state">RED</p>
+      <p id="South_count">{{ counts["South"] }} vehicles</p>
+      <p id="South_em" class="em">{{ emergency["South"] if emergency["South"] else "" }}</p>
+    </div>
+
+    <div class="unit">
+      <h3>East</h3>
+      <div id="East_sig" class="signal red"></div>
+      <p id="East_state">RED</p>
+      <p id="East_count">{{ counts["East"] }} vehicles</p>
+      <p id="East_em" class="em">{{ emergency["East"] if emergency["East"] else "" }}</p>
+    </div>
+
+    <div class="unit">
+      <h3>West</h3>
+      <div id="West_sig" class="signal red"></div>
+      <p id="West_state">RED</p>
+      <p id="West_count">{{ counts["West"] }} vehicles</p>
+      <p id="West_em" class="em">{{ emergency["West"] if emergency["West"] else "" }}</p>
+    </div>
+  </div>
+
+  <h2>Priority Table</h2>
+  <table>
+    <thead>
+      <tr><th>#</th><th>Direction</th><th>Vehicles</th><th>Reason</th><th>Green Time</th></tr>
+    </thead>
+    <tbody id="table"></tbody>
+  </table>
+
+  <hr>
+  <h2>Manual Input (only used when mode = Manual)</h2>
+  <form action="/set_manual" method="post" class="manual-form">
+    <div class="manual-row">
+      <label>North count: <input type="number" name="North_count" min="0" value="{{ counts['North'] }}"></label>
+      <label>Emergency: <input type="text" name="North_em" placeholder="Ambulance or leave empty"></label>
+    </div>
+    <div class="manual-row">
+      <label>South count: <input type="number" name="South_count" min="0" value="{{ counts['South'] }}"></label>
+      <label>Emergency: <input type="text" name="South_em" placeholder="Ambulance or leave empty"></label>
+    </div>
+    <div class="manual-row">
+      <label>East count: <input type="number" name="East_count" min="0" value="{{ counts['East'] }}"></label>
+      <label>Emergency: <input type="text" name="East_em" placeholder="Ambulance or leave empty"></label>
+    </div>
+    <div class="manual-row">
+      <label>West count: <input type="number" name="West_count" min="0" value="{{ counts['West'] }}"></label>
+      <label>Emergency: <input type="text" name="West_em" placeholder="Ambulance or leave empty"></label>
+    </div>
+    <div>
+      <button type="submit">Apply Manual Input</button>
+    </div>
+  </form>
+
+</body>
+</html>
